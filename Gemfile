@@ -5,5 +5,5 @@ gemspec
 gem "rake"
 gem "rake-compiler"
 gem "minitest"
-# gem "torch-rb", platform: :ruby
+gem "torch-rb", platform: :ruby
 gem "numo-narray-alt"
