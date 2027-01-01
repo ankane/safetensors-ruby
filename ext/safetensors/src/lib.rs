@@ -1,5 +1,3 @@
-mod ruby;
-
 use core::slice;
 use magnus::{
     function, kwargs, method, prelude::*, r_hash::ForEach, Error, IntoValue, RArray, RHash,
@@ -14,8 +12,6 @@ use std::fmt;
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Arc;
-
-use crate::ruby::GvlExt;
 
 type RbResult<T> = Result<T, Error>;
 
@@ -136,7 +132,7 @@ fn serialize(
     let tensors = prepare(&tensor_dict)?;
     let metadata_map = metadata.map(HashMap::from_iter);
     let out = ruby
-        .detach(|| safetensors::tensor::serialize(&tensors, metadata_map))
+        .call_without_gvl(|| safetensors::tensor::serialize(&tensors, metadata_map))?
         .map_err(|e| SafetensorError::new_err(format!("Error while serializing: {e:?}")))?;
     let rbbytes = ruby.str_from_slice(&out);
     Ok(rbbytes)
@@ -149,8 +145,10 @@ fn serialize_file(
     metadata: Option<HashMap<String, String>>,
 ) -> RbResult<()> {
     let tensors = prepare(&tensor_dict)?;
-    ruby.detach(|| safetensors::tensor::serialize_to_file(&tensors, metadata, filename.as_path()))
-        .map_err(|e| SafetensorError::new_err(format!("Error while serializing: {e:?}")))?;
+    ruby.call_without_gvl(|| {
+        safetensors::tensor::serialize_to_file(&tensors, metadata, filename.as_path())
+    })?
+    .map_err(|e| SafetensorError::new_err(format!("Error while serializing: {e:?}")))?;
     Ok(())
 }
 
